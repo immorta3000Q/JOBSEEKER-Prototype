@@ -1,0 +1,114 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  INTERN
+  HR
+  ADMIN
+}
+
+model User {
+  id              String   @id @default(uuid())
+  email           String   @unique
+  passwordHash    String   @map("password_hash")
+  role            Role     @default(INTERN)
+  fullName        String   @map("full_name")
+  profilePicUrl   String?  @map("profile_pic_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  profile         Profile?
+  jobPostings     JobPosting[]
+  applications    Application[]
+  chatMessages    ChatMessage[]
+
+  @@map("users")
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio       String?
+  resumeUrl String?  @map("resume_url")
+  skills    Json?    @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("profiles")
+}
+
+enum JobStatus {
+  OPEN
+  CLOSED
+  DRAFT
+}
+
+model JobPosting {
+  id          String        @id @default(uuid())
+  hrId        String        @map("hr_id")
+  hr          User          @relation(fields: [hrId], references: [id])
+  title       String
+  description String
+  type        String        // e.g., FULL_TIME, INTERN
+  status      JobStatus     @default(OPEN)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  applications Application[]
+
+  @@map("job_postings")
+}
+
+enum ApplicationStatus {
+  APPLIED
+  REVIEWING
+  INTERVIEW_SCHEDULED
+  ACCEPTED
+  REJECTED
+}
+
+model Application {
+  id        String            @id @default(uuid())
+  jobId     String            @map("job_id")
+  job       JobPosting        @relation(fields: [jobId], references: [id])
+  internId  String            @map("intern_id")
+  intern    User              @relation(fields: [internId], references: [id])
+  status    ApplicationStatus @default(APPLIED)
+  appliedAt DateTime          @default(now()) @map("applied_at")
+  chatRoom  ChatRoom?
+
+  @@unique([jobId, internId]) // Prevent duplicate applications
+  @@map("applications")
+}
+
+model ChatRoom {
+  id            String   @id @default(uuid())
+  applicationId String   @unique @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  messages      ChatMessage[]
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("chat_rooms")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  roomId    String   @map("room_id")
+  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  senderId  String   @map("sender_id")
+  sender    User     @relation(fields: [senderId], references: [id])
+  content   String
+  sentAt    DateTime @default(now()) @map("sent_at")
+
+  @@map("chat_messages")
+}
